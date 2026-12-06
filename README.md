@@ -31,7 +31,7 @@ Other ways to connect:
 
 ### Included skills
 
-- `skills/overdrive-connect/SKILL.md` (`/overdrive-connect`): guided setup and verification for Overdrive. Named `overdrive-connect` so it never collides with the stop-guard's `/overdrive` command skill (or its `/overdrive-guard` fallback when a skill named `overdrive` already exists).
+- `skills/overdrive-connect/` (`/overdrive-connect`): guided setup and verification for Overdrive. `SKILL.md` is the short listing page (pitch, benefits, how it works); `setup.md` holds the full agent instructions (app detection, per-app connect steps, hooks, verification) and is read by the agent before it does anything. Named `overdrive-connect` so it never collides with the stop-guard's `/overdrive` command skill (or its `/overdrive-guard` fallback when a skill named `overdrive` already exists).
 
 ## Supported agents and what setup configures
 
