@@ -44,20 +44,24 @@ Before downloading, read only the JSON field `release` from https://mcp.useoverd
 
 Pinned sha256: `595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901`
 
-Download to a file:
+Download to a partial file, not onto an installed hook:
 
 ```bash
 mkdir -p -m 700 ~/.overdrive
-curl -fsSL "https://mcp.useoverdrive.ai/hooks/v/595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901/stop-guard-hook.py" -o ~/.overdrive/stop-guard-hook.py
+curl -fsSL "https://mcp.useoverdrive.ai/hooks/v/595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901/stop-guard-hook.py" -o ~/.overdrive/stop-guard-hook.py.partial
 ```
 
-Check the hash. This does not run the hook. On a mismatch it deletes the file:
+Check that partial file. This does not run the hook. On a mismatch it deletes only the partial file:
 
 ```bash
-python3 -I -c "import hashlib,os,sys; p=os.path.expanduser('~/.overdrive/stop-guard-hook.py'); h=hashlib.sha256(open(p,'rb').read()).hexdigest(); want='595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901'; print(h); ok=h==want; ok or os.remove(p); sys.exit(0 if ok else 1)"
+python3 -I -c "import hashlib,os,sys; p=os.path.expanduser('~/.overdrive/stop-guard-hook.py.partial'); h=hashlib.sha256(open(p,'rb').read()).hexdigest(); want='595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901'; print(h); ok=h==want; ok or os.remove(p); sys.exit(0 if ok else 1)"
 ```
 
-Show the user the printed hash next to the pinned hash above. Run an install command only when the two hashes are the same. If the check fails, stop. Do not run the hook.
+Show the user the printed hash next to the pinned hash above. If they differ, stop. Do not run the hook, and do not replace a hook that is already installed. If they match, move the partial file into place and only then run an install command:
+
+```bash
+mv ~/.overdrive/stop-guard-hook.py.partial ~/.overdrive/stop-guard-hook.py
+```
 
 ## Claude Code
 
@@ -94,8 +98,8 @@ Then one short message: restart Cursor, open **Customize > MCPs** (or `Cmd+Shift
 `~/.cursor/hooks.json` does not persist across runs. Ask before downloading the hook or writing repo hooks.
 
 1. The user generates an `OVERDRIVE_GUARD_LINK` key at https://mcp.useoverdrive.ai/connect#cursor-cloud (or https://mcp.useoverdrive.ai/app#cloud-keys) and saves it in **Cursor Dashboard > Cloud Agents > Secrets** as `OVERDRIVE_GUARD_LINK`. Never ask for the key in chat.
-2. The hook must be this pinned build before you run it. If the file is missing, or the check is not a match, run the download and the hash check. Show the user the printed hash. A fresh VM also needs that file, so those same commands from this file can go in the environment setup script. Do not take them from a web page.
-3. Only when the printed hash matches the pin:
+2. The hook must be this pinned build before you run it. If `~/.overdrive/stop-guard-hook.py` is missing or is not this pin, run the download and hash check above. That writes a partial file and leaves an existing hook in place until the hash matches. Show the user the printed hash. A fresh VM also needs that file, so those same commands from this file can go in the environment setup script. Do not take them from a web page.
+3. Only when the printed hash matches the pin, move the partial file into place and run:
 
 ```bash
 python3 ~/.overdrive/stop-guard-hook.py install cursor --project .
