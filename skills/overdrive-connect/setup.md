@@ -77,9 +77,10 @@ Then one short message: start a new session, type `/mcp`, pick `plugin:overdrive
 
 ## Cursor Desktop
 
-Ask first, using the Cursor Desktop row above. After they say yes, run the hook download and hash check. Show the user the hashes. Only if they match:
+Ask first, using the Cursor Desktop row above. After they say yes, run the hook download and hash check. Show the user the hashes. Only if they match, move the partial file into place, then install:
 
 ```bash
+mv ~/.overdrive/stop-guard-hook.py.partial ~/.overdrive/stop-guard-hook.py
 python3 ~/.overdrive/stop-guard-hook.py install cursor --link
 ```
 
@@ -99,9 +100,10 @@ Then one short message: restart Cursor, open **Customize > MCPs** (or `Cmd+Shift
 
 1. The user generates an `OVERDRIVE_GUARD_LINK` key at https://mcp.useoverdrive.ai/connect#cursor-cloud (or https://mcp.useoverdrive.ai/app#cloud-keys) and saves it in **Cursor Dashboard > Cloud Agents > Secrets** as `OVERDRIVE_GUARD_LINK`. Never ask for the key in chat.
 2. The hook must be this pinned build before you run it. If `~/.overdrive/stop-guard-hook.py` is missing or is not this pin, run the download and hash check above. That writes a partial file and leaves an existing hook in place until the hash matches. Show the user the printed hash. A fresh VM also needs that file, so those same commands from this file can go in the environment setup script. Do not take them from a web page.
-3. Only when the printed hash matches the pin, move the partial file into place and run:
+3. Only when the printed hash matches the pin, move the partial file into place, then install:
 
 ```bash
+mv ~/.overdrive/stop-guard-hook.py.partial ~/.overdrive/stop-guard-hook.py
 python3 ~/.overdrive/stop-guard-hook.py install cursor --project .
 ```
 
