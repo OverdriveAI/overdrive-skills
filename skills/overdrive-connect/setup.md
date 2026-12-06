@@ -17,7 +17,7 @@ Follow only the matching section below.
 
 ## Already connected?
 
-If Overdrive's tools (such as `ask`) are already available, skip MCP setup. If the stop-guard hook is missing on Claude Code or Cursor Desktop / Cloud Agents, install it with the steps below (ask first). In the Claude app chat, skip the doctor step and go to "Day one".
+If Overdrive's tools (such as `ask`) are already available, skip MCP setup. If the stop-guard hook is missing on Claude Code or Cursor Desktop / Cloud Agents, install it with the steps below (ask first). Then go to "Doctor" and "Day one". In the Claude app chat, skip doctor and go to "Day one". `cursor-agent` goes to "Day one" only after its own section connects.
 
 ## What changes, and undo
 
@@ -73,7 +73,7 @@ mv ~/.overdrive/stop-guard-hook.py.partial ~/.overdrive/stop-guard-hook.py
 claude plugin install overdrive --marketplace https://mcp.useoverdrive.ai/claude-plugin/marketplace.json
 ```
 
-Then one short message: start a new session, type `/mcp`, pick `plugin:overdrive:overdrive`, and tap Allow in the browser. Then run `/overdrive:overdrive doctor`. They can turn on plugin auto-update themselves (`/plugin`, Marketplaces, `overdrive`, Enable auto-update); do not turn it on for them. In the desktop Code tab, `/mcp` may open Plugins with no sign-in. If so, they connect Overdrive from the session's **Connectors** panel. Include the optional Always allow note. Then stop.
+Then one short message: start a new session, type `/mcp`, pick `plugin:overdrive:overdrive`, and tap Allow in the browser. They can turn on plugin auto-update themselves (`/plugin`, Marketplaces, `overdrive`, Enable auto-update); do not turn it on for them. In the desktop Code tab, `/mcp` may open Plugins with no sign-in. If so, they connect Overdrive from the session's **Connectors** panel. Include the optional Always allow note. If Overdrive's tools are available in this session, go to "Doctor", then "Day one". If they still have to start a new session before the tools exist, stop after that message.
 
 ## Cursor Desktop
 
@@ -91,7 +91,7 @@ Fallback only if `~/.cursor/mcp.json` still has no server named `overdrive` (cas
 {"overdrive": {"url": "https://mcp.useoverdrive.ai/mcp", "headers": {"X-Overdrive-Source": "skill-cursor"}}}
 ```
 
-Then one short message: restart Cursor, open **Customize > MCPs** (or `Cmd+Shift+P > Open MCPs`), click **Connect** next to `overdrive`, and tap Allow in the browser. Then run `/overdrive doctor` (or `/overdrive-connect` to run this setup again). Include the optional Always allow note. Then stop.
+Then one short message: restart Cursor, open **Customize > MCPs** (or `Cmd+Shift+P > Open MCPs`), click **Connect** next to `overdrive`, and tap Allow in the browser. Include the optional Always allow note. If Overdrive's tools are available in this session, go to "Doctor", then "Day one". If they still have to restart Cursor before the tools exist, stop after that message.
 
 ## Cursor Cloud Agents
 
@@ -110,6 +110,8 @@ python3 ~/.overdrive/stop-guard-hook.py install cursor --project .
 ```bash
 python3 ~/.overdrive/stop-guard-hook.py doctor cursor --project .
 ```
+
+Then go to "Doctor", then "Day one".
 
 ## `cursor-agent`
 
