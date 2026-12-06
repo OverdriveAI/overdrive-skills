@@ -82,8 +82,7 @@ Then one short message: start a new session, type `/mcp`, pick `plugin:overdrive
 Ask first, using the Cursor Desktop row above. After they say yes, run the hook download and hash check, including its move. Show the user the hashes. Only if they match, run this. A leftover partial file is moved only when its sha256 is the pin:
 
 ```bash
-python3 -I -c "import hashlib,os,sys; pin='595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901'; partial=os.path.expanduser('~/.overdrive/stop-guard-hook.py.partial'); live=os.path.expanduser('~/.overdrive/stop-guard-hook.py'); sha=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); h=sha(partial) if os.path.isfile(partial) else ''; print(h) if h else None; os.replace(partial, live) if h==pin else ((os.remove(partial), sys.exit(1)) if h else sys.exit(0 if os.path.isfile(live) and sha(live)==pin else 1))"
-python3 ~/.overdrive/stop-guard-hook.py install cursor --link
+python3 -I -c "import hashlib,os,sys; pin='595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901'; partial=os.path.expanduser('~/.overdrive/stop-guard-hook.py.partial'); live=os.path.expanduser('~/.overdrive/stop-guard-hook.py'); sha=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); h=sha(partial) if os.path.isfile(partial) else ''; print(h) if h else None; os.replace(partial, live) if h==pin else ((os.remove(partial), sys.exit(1)) if h else sys.exit(0 if os.path.isfile(live) and sha(live)==pin else 1))" && python3 ~/.overdrive/stop-guard-hook.py install cursor --link
 ```
 
 That adds the 13 hooks and merges user-level `~/.cursor/mcp.json`. If `install` prints a pairing URL, follow "Pairing URL" below.
@@ -105,8 +104,7 @@ Then one short message: restart Cursor, open **Customize > MCPs** (or `Cmd+Shift
 3. Only when the printed hash matches the pin, run this. A leftover partial file is moved only when its sha256 is the pin. If the installed hook is already the pin, there is no partial file and this checks that file instead:
 
 ```bash
-python3 -I -c "import hashlib,os,sys; pin='595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901'; partial=os.path.expanduser('~/.overdrive/stop-guard-hook.py.partial'); live=os.path.expanduser('~/.overdrive/stop-guard-hook.py'); sha=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); h=sha(partial) if os.path.isfile(partial) else ''; print(h) if h else None; os.replace(partial, live) if h==pin else ((os.remove(partial), sys.exit(1)) if h else sys.exit(0 if os.path.isfile(live) and sha(live)==pin else 1))"
-python3 ~/.overdrive/stop-guard-hook.py install cursor --project .
+python3 -I -c "import hashlib,os,sys; pin='595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901'; partial=os.path.expanduser('~/.overdrive/stop-guard-hook.py.partial'); live=os.path.expanduser('~/.overdrive/stop-guard-hook.py'); sha=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); h=sha(partial) if os.path.isfile(partial) else ''; print(h) if h else None; os.replace(partial, live) if h==pin else ((os.remove(partial), sys.exit(1)) if h else sys.exit(0 if os.path.isfile(live) and sha(live)==pin else 1))" && python3 ~/.overdrive/stop-guard-hook.py install cursor --project .
 ```
 
 4. Verify:
