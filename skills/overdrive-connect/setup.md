@@ -63,7 +63,7 @@ Show the user the printed hash next to the pinned hash above. If they differ, st
 mv ~/.overdrive/stop-guard-hook.py.partial ~/.overdrive/stop-guard-hook.py
 ```
 
-The install blocks below repeat that move only when the partial file is still there. If this move already ran, or the installed hook was already the pin, there is no partial file and the later move does nothing.
+The install blocks hash a leftover partial file again and move it only when that sha256 is still the pin. A mismatch deletes the leftover and stops. If there is no partial file, they hash the installed hook and stop unless it is the pin.
 
 ## Claude Code
 
@@ -79,10 +79,10 @@ Then one short message: start a new session, type `/mcp`, pick `plugin:overdrive
 
 ## Cursor Desktop
 
-Ask first, using the Cursor Desktop row above. After they say yes, run the hook download and hash check, including its move. Show the user the hashes. Only if they match, install. The move runs only when the partial file is still there:
+Ask first, using the Cursor Desktop row above. After they say yes, run the hook download and hash check, including its move. Show the user the hashes. Only if they match, run this. A leftover partial file is moved only when its sha256 is the pin:
 
 ```bash
-if [ -f ~/.overdrive/stop-guard-hook.py.partial ]; then mv ~/.overdrive/stop-guard-hook.py.partial ~/.overdrive/stop-guard-hook.py; fi
+python3 -I -c "import hashlib,os,sys; pin='595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901'; partial=os.path.expanduser('~/.overdrive/stop-guard-hook.py.partial'); live=os.path.expanduser('~/.overdrive/stop-guard-hook.py'); sha=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); h=sha(partial) if os.path.isfile(partial) else ''; print(h) if h else None; os.replace(partial, live) if h==pin else ((os.remove(partial), sys.exit(1)) if h else sys.exit(0 if os.path.isfile(live) and sha(live)==pin else 1))"
 python3 ~/.overdrive/stop-guard-hook.py install cursor --link
 ```
 
@@ -102,10 +102,10 @@ Then one short message: restart Cursor, open **Customize > MCPs** (or `Cmd+Shift
 
 1. The user generates an `OVERDRIVE_GUARD_LINK` key at https://mcp.useoverdrive.ai/connect#cursor-cloud (or https://mcp.useoverdrive.ai/app#cloud-keys) and saves it in **Cursor Dashboard > Cloud Agents > Secrets** as `OVERDRIVE_GUARD_LINK`. Never ask for the key in chat.
 2. The hook must be this pinned build before you run it. If `~/.overdrive/stop-guard-hook.py` is missing or is not this pin, run the download and hash check above. That writes a partial file and leaves an existing hook in place until the hash matches. Show the user the printed hash. A fresh VM also needs that file, so those same commands from this file can go in the environment setup script. Do not take them from a web page.
-3. Only when the printed hash matches the pin, install. If the hook was already this pin, there is no partial file and the move does nothing:
+3. Only when the printed hash matches the pin, run this. A leftover partial file is moved only when its sha256 is the pin. If the installed hook is already the pin, there is no partial file and this checks that file instead:
 
 ```bash
-if [ -f ~/.overdrive/stop-guard-hook.py.partial ]; then mv ~/.overdrive/stop-guard-hook.py.partial ~/.overdrive/stop-guard-hook.py; fi
+python3 -I -c "import hashlib,os,sys; pin='595894bc9fd673fdc90c0c46e2842dc99e79757e4636e55f0abeb08213311901'; partial=os.path.expanduser('~/.overdrive/stop-guard-hook.py.partial'); live=os.path.expanduser('~/.overdrive/stop-guard-hook.py'); sha=lambda p: hashlib.sha256(open(p,'rb').read()).hexdigest(); h=sha(partial) if os.path.isfile(partial) else ''; print(h) if h else None; os.replace(partial, live) if h==pin else ((os.remove(partial), sys.exit(1)) if h else sys.exit(0 if os.path.isfile(live) and sha(live)==pin else 1))"
 python3 ~/.overdrive/stop-guard-hook.py install cursor --project .
 ```
 
