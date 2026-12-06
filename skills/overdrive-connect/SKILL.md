@@ -51,10 +51,10 @@ says the install came from this skill; it holds no key or secret.
 ### Claude Code (terminal, Claude desktop app Code tab, or web)
 
 - **Claude Code on the web (`CLAUDE_CODE_REMOTE` is set)**: the VM is fresh each session, so a `/link` URL
-  only lasts for one session — do not show one. Send the user to https://mcp.useoverdrive.ai/app#claude-web
-  once to generate the one-paste setup script and paste it into their cloud environment's setup script so
-  every new session starts installed and linked. Never ask the user to paste the key into chat, print it, or
-  handle it yourself. Then stop.
+  only lasts for one session — do not show one. Send the user to
+  https://mcp.useoverdrive.ai/connect/login?next=app-claude-web once to generate the one-paste setup script
+  and paste it into their cloud environment's setup script so every new session starts installed and linked.
+  Never ask the user to paste the key into chat, print it, or handle it yourself. Then stop.
 - **Terminal or Claude desktop app Code tab**: install the Overdrive plugin directly — it adds MCP, the
   stop-guard hooks, and `/overdrive:overdrive` in one shot. Do **not** run `claude mcp add overdrive` first
   (that creates a duplicate MCP server without the stop guard):
@@ -80,10 +80,11 @@ Single-pass setup installs 13 stop-guard hooks into `~/.cursor/hooks.json`, merg
 1. Ask the user once for a yes, stating those changes.
 2. After their yes, fetch https://mcp.useoverdrive.ai/connect.md (or use the current stop-guard install
    command from https://mcp.useoverdrive.ai/connect, Cursor panel) and run its checksummed install command
-   verbatim (do not hardcode an old checksum URL).
-3. Read `~/.cursor/mcp.json` (never write a repo-level `.cursor/mcp.json`). If it has no server named
-   `overdrive` (case-insensitive), merge this entry under `mcpServers`, keeping every existing server
-   (create `{"mcpServers": {...}}` if the file doesn't exist):
+   verbatim (do not hardcode an old checksum URL). The stop-guard installer already merges
+   `~/.cursor/mcp.json` automatically (skipping any existing `overdrive` entry case-insensitively).
+3. Fallback check only: read `~/.cursor/mcp.json` (never write a repo-level `.cursor/mcp.json`). Only if it
+   still has no server named `overdrive` (case-insensitive) after install, merge this entry under
+   `mcpServers`, keeping every existing server (create `{"mcpServers": {...}}` if the file doesn't exist):
 
 ```json
 {"overdrive": {"url": "https://mcp.useoverdrive.ai/mcp", "headers": {"X-Overdrive-Source": "skill-cursor"}}}
@@ -96,18 +97,22 @@ Single-pass setup installs 13 stop-guard hooks into `~/.cursor/hooks.json`, merg
 
 ### Cursor Cloud Agents (ephemeral VM)
 
-Cloud agents start on a fresh VM each run, so `~/.cursor/hooks.json` does not persist:
+Cloud agents start on a fresh VM each run, so `~/.cursor/hooks.json` and `~/.overdrive/stop-guard-hook.py`
+do not persist across runs:
 
 1. Ask the user to generate an `OVERDRIVE_GUARD_LINK` key on https://mcp.useoverdrive.ai/connect (or
    https://mcp.useoverdrive.ai/app#cloud-keys) and save it in **Cursor Dashboard > Cloud Agents > Secrets**
    as `OVERDRIVE_GUARD_LINK`. Never ask for the key in chat.
 2. In the repo, download `~/.overdrive/stop-guard-hook.py` using the current checksummed command from
-   https://mcp.useoverdrive.ai/connect.md if it is not installed yet, then write portable `.cursor/hooks.json`:
+   https://mcp.useoverdrive.ai/connect.md if it is not installed yet, then run:
 
 ```
 python3 ~/.overdrive/stop-guard-hook.py install cursor --project .
 ```
 
+   This writes portable `.cursor/hooks.json` and `.cursor/skills/overdrive/SKILL.md` into the repo. Because
+   those hooks invoke `~/.overdrive/stop-guard-hook.py`, fresh cloud VMs also need
+   `~/.overdrive/stop-guard-hook.py` present (for example, via the environment setup script).
 3. Verify the repo hook install:
 
 ```
