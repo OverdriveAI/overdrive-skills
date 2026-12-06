@@ -1,0 +1,46 @@
+# Compare the pinned stop-guard sha256 with the live hook and, when they differ,
+# open a pull request that changes only that hash and auto-merge it.
+#
+# Runs when boopitsroy/overdrive sends repository_dispatch (event stop-guard-pin),
+# on a schedule after the 04:00 UTC release-train cut and three more times a day,
+# and on every push to main. A dispatch with live=true and a sha256 pins that
+# exact release (the one production is publishing). Every other run reads
+# https://mcp.useoverdrive.ai/hooks/current.json and uses its release field only.
+name: pin-hook
+
+on:
+  repository_dispatch:
+    types: [stop-guard-pin]
+  schedule:
+    - cron: "10 4 * * *"
+    - cron: "10 10,16,22 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pin-hook
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check the pin guard
+        run: python3 scripts/pin_hook.py self-test
+      - name: Bump the pin when the live hook differs
+        env:
+          GH_TOKEN: ${{ secrets.KMAK95_GITHUB_TOKEN }}
+          # A live dispatch (production promote or the train cut) names the sha to pin.
+          # Absent on schedule, push, and a hook-changed check, which read current.json.
+          PIN_LIVE: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.live && 'true' || 'false' }}
+          PIN_TARGET_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.sha256 || '' }}
+        run: python3 scripts/pin_hook.py sync
