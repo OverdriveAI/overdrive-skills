@@ -185,7 +185,7 @@ how to switch this one app:
 - **Cursor**: disconnect `overdrive` in **Customize > MCPs** (or `Cmd+Shift+P > Open MCPs`) and connect it
   again with the other email.
 
-## 4. Day one: quiet by default, commands, and `/app`
+## 4. Day one: quiet by default, commands, and the dashboard
 
 From then on Overdrive works quietly on its own: in Claude Code, Cursor Desktop, and Cursor Cloud Agents,
 the local hooks record tasks automatically (do not call `route_task` or `report_task` when hooks are
