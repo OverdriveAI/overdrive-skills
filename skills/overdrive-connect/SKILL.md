@@ -1,11 +1,11 @@
 ---
 name: overdrive-connect
-description: Overdrive keeps your Claude Code and Cursor agents on the rules you set, restores context after compaction, and nudges runs that loop or stall. Use when the user types /overdrive-connect, asks to set up or connect Overdrive, wants to verify the hook or link their computer, wants to toggle prompt capture, or asks why an agent forgot a rule, ran out of context, or stalled.
+description: One-time setup for Overdrive, which keeps your Claude Code and Cursor agents on the rules you set, restores context after compaction, and nudges runs that loop or stall. Use when the user types /overdrive-connect, or /overdrive when Overdrive isn't connected yet, asks to set up or connect Overdrive, wants to verify the hook or link their computer, wants to toggle prompt capture, or asks why an agent forgot a rule, ran out of context, or stalled.
 ---
 
 # Overdrive
 
-[Overdrive](https://useoverdrive.ai) watches your Claude Code and Cursor agents as they work, so they keep following your rules and don't lose the plot. `/overdrive-connect` connects it, installs the stop guard, and checks that it all works.
+[Overdrive](https://useoverdrive.ai) watches your Claude Code and Cursor agents as they work, so they keep following your rules and don't lose the plot. This skill is the one-time setup; once connected, you use Overdrive through `/overdrive`.
 
 - **Memory**: Rules your agents keep forgetting become enforced rules that hold across sessions and after compaction.
 - **Context rot**: When a long session compacts, the decisions and rules you stated are put back automatically.
@@ -13,9 +13,11 @@ description: Overdrive keeps your Claude Code and Cursor agents on the rules you
 
 ## How it works
 
-1. Run `/overdrive-connect` in your agent.
+1. Run `/overdrive-connect` once to set it up.
 2. Sign in with your browser. Nobody pastes keys into chat.
-3. Your agent installs the stop guard, links your computer, and confirms it's working.
+3. Your agent installs the stop guard and confirms it's working.
+
+After that, use `/overdrive` any time to ask about or steer your agents (`/overdrive:overdrive` in the Claude Code plugin).
 
 ## For the agent
 
