@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "description": "Overdrive for Claude Code."
+  },
+  "name": "overdrive",
+  "owner": {
+    "name": "Overdrive",
+    "url": "https://mcp.useoverdrive.ai"
+  },
+  "plugins": [
+    {
+      "description": "Overdrive: records each coding task, stops runaway agents, and keeps your decisions. Sends counts only, never code or prompts.",
+      "name": "overdrive",
+      "source": "./plugins/overdrive",
+      "version": "1.0.0+4a383240cea2"
+    }
+  ]
+}

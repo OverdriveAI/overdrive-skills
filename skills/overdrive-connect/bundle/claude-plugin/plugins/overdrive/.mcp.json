@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "overdrive": {
+      "headers": {
+        "X-Overdrive-Source": "plugin-claude-code"
+      },
+      "type": "http",
+      "url": "https://mcp.useoverdrive.ai/mcp"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "files": {
+    "claude-plugin/.claude-plugin/marketplace.json": "06033e3358e46623e4792a95f3ad361eca23d0a08281cbe4687a57fc4e5e25d2",
+    "claude-plugin/plugins/overdrive/.claude-plugin/plugin.json": "c89fa73b9ff0742deaf2bd3092a4af8a43bf25acbcd9bafb8f455b463b870df5",
+    "claude-plugin/plugins/overdrive/.mcp.json": "4ef4eae224a58ab4fcaec3517876a4eee38393db305fc92d9eda38b706607cd1",
+    "claude-plugin/plugins/overdrive/README.md": "1368730d993c7cda33002155821c1b1a6792dbddf2a7297f4049469f59dab574",
+    "claude-plugin/plugins/overdrive/commands/overdrive.md": "3aee7d1357b7025759c6c1c785440c4e85aa182b0565cb13fa2a3d18d8ee5978",
+    "claude-plugin/plugins/overdrive/hooks/hooks.json": "6413e85e890e501548767ae503a05f3ce8667980515d2a000e5329984e849194",
+    "claude-plugin/plugins/overdrive/hooks/session_rule.py": "00702ae00da0b0c7b9f4b09c5e596ceda574593ce8b1e00574c38629a41a6f6c",
+    "claude-plugin/plugins/overdrive/hooks/stop_guard_hook.py": "67041df6c1ff15e9db1c7961af0155f270a8eca4480cb4bfade38e0355f2b253",
+    "claude-plugin/plugins/overdrive/hooks/task_counts_hook.py": "924ef886207912049a5db0a8aaaa3598135a74c9a58c3c76e5bf4629fd9bcf07"
+  },
+  "plugin": {
+    "version": "1.0.0+4a383240cea2",
+    "zip_sha256": "a8e42df0ea71aa3f8e862d1fc0896a50c9218064689f93987a665a869f7e6a3a"
+  },
+  "stop_guard_sha256": "67041df6c1ff15e9db1c7961af0155f270a8eca4480cb4bfade38e0355f2b253"
+}
