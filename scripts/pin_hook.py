@@ -204,6 +204,14 @@ def _get(url: str) -> bytes:
     return body
 
 
+def fetch_release(target: str) -> tuple[bytes, bytes, dict]:
+    """The stop guard for ``target``, the plugin zip and the server's marketplace.json, as write_bundle takes them.
+    The zip comes from the fixed ZIP_URL, never from a URL inside marketplace.json."""
+    hook = _get(HOOK_URL.format(sha=target))
+    server_marketplace = json.loads(_get(MARKETPLACE_URL))
+    return hook, _get(ZIP_URL), server_marketplace
+
+
 def _token() -> str:
     token = os.environ.get("GH_TOKEN") or os.environ.get("KMAK95_GITHUB_TOKEN") or ""
     if not token:
@@ -265,16 +273,14 @@ def sync() -> int:
     if new == old:
         print(f"the bundle matches the live hook {new}")
         return 0
-    hook = _get(HOOK_URL.format(sha=new))
-    server_marketplace = json.loads(_get(MARKETPLACE_URL))
-    plugin_zip = _get(ZIP_URL)
+    release = fetch_release(new)
     branch = f"pin/stop-guard-{new[:12]}"
     token = _token()
     existing = _gh(token, ["pr", "list", "--repo", REPO, "--head", branch, "--state", "open", "--json", "number"])
     open_prs = json.loads(existing.stdout or "[]")
     os.chdir(ROOT)
     _git(["checkout", "-B", branch])
-    pin = write_bundle(ROOT, new, hook, plugin_zip, server_marketplace)
+    pin = write_bundle(ROOT, new, *release)
     _git(["add", "-A", "--", BUNDLE_REL])
     _git([
         "commit", "-m",

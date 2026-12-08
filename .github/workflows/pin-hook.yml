@@ -1,5 +1,6 @@
-# Compare the pinned stop-guard sha256 with the live hook and, when they differ,
-# open a pull request that changes only that hash and auto-merge it.
+# Keep the stop guard and Claude Code plugin bundled in skills/overdrive-connect/bundle equal to the live
+# release. When they differ, download the release, verify every hash, rewrite the bundle and PIN.json, and
+# open a pull request. A bump changes code the skill installs, so it is never auto-merged: a person reviews it.
 #
 # Runs when boopitsroy/overdrive sends repository_dispatch (event stop-guard-pin),
 # on a schedule after the 04:00 UTC release-train cut and three more times a day,
@@ -36,7 +37,9 @@ jobs:
           persist-credentials: false
       - name: Check the pin guard
         run: python3 scripts/pin_hook.py self-test
-      - name: Bump the pin when the live hook differs
+      - name: Verify the bundle against PIN.json
+        run: python3 scripts/pin_hook.py check
+      - name: Open a bundle bump PR when the live hook differs
         env:
           GH_TOKEN: ${{ secrets.KMAK95_GITHUB_TOKEN }}
           # A live dispatch (production promote or the train cut) names the sha to pin.
