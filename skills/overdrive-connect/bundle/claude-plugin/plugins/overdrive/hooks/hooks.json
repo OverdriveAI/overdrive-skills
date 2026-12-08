@@ -1,0 +1,127 @@
+{
+  "description": "Overdrive: the stop guard, task counts and the Overdrive rule.",
+  "hooks": {
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "command": "OVERDRIVE_SERVER=\"${OVERDRIVE_SERVER:-https://mcp.useoverdrive.ai}\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/stop_guard_hook.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "permission_prompt"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "OVERDRIVE_SERVER=\"${OVERDRIVE_SERVER:-https://mcp.useoverdrive.ai}\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/stop_guard_hook.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/task_counts_hook.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash|mcp__(claude_ai_|plugin_overdrive_)?[Oo]verdrive__route_task"
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "command": "OVERDRIVE_SERVER=\"${OVERDRIVE_SERVER:-https://mcp.useoverdrive.ai}\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/stop_guard_hook.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "OVERDRIVE_SERVER=\"${OVERDRIVE_SERVER:-https://mcp.useoverdrive.ai}\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/stop_guard_hook.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Agent|Task"
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/task_counts_hook.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "mcp__(claude_ai_|plugin_overdrive_)?[Oo]verdrive__(route_task|report_task)"
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "OVERDRIVE_SERVER=\"${OVERDRIVE_SERVER:-https://mcp.useoverdrive.ai}\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/stop_guard_hook.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "startup|resume|clear|compact"
+      },
+      {
+        "hooks": [
+          {
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/session_rule.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "OVERDRIVE_SERVER=\"${OVERDRIVE_SERVER:-https://mcp.useoverdrive.ai}\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/stop_guard_hook.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "command": "OVERDRIVE_SERVER=\"${OVERDRIVE_SERVER:-https://mcp.useoverdrive.ai}\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/stop_guard_hook.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "OVERDRIVE_SERVER=\"${OVERDRIVE_SERVER:-https://mcp.useoverdrive.ai}\" python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/stop_guard_hook.py\"",
+            "timeout": 5,
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}
