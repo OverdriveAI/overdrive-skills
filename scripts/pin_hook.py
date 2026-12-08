@@ -56,10 +56,15 @@ SHA = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _installer(root: Path = ROOT):
-    """bundle/install.py: the one verifier, shared by the installer and this bump."""
+    """bundle/install.py: the one verifier, shared by the installer and this bump. Loaded without writing a
+    __pycache__ into the bundle, which a bump would otherwise commit."""
     spec = importlib.util.spec_from_file_location("overdrive_bundle_install", root / BUNDLE_REL / "install.py")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = saved
     return module
 
 
@@ -129,14 +134,22 @@ def local_marketplace(server: dict, version: str) -> bytes:
     return (json.dumps({**server, "plugins": [entry]}, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
+def marketplace_zip_sha(server_marketplace: dict) -> str:
+    """The plugin zip sha256 the server's marketplace.json pins."""
+    plugins = server_marketplace.get("plugins") if isinstance(server_marketplace, dict) else None
+    first = plugins[0] if isinstance(plugins, list) and plugins and isinstance(plugins[0], dict) else {}
+    zip_pin = first["source"].get("sha256") if isinstance(first.get("source"), dict) else None
+    if not isinstance(zip_pin, str) or not SHA.fullmatch(zip_pin):
+        raise SystemExit("marketplace.json does not pin the plugin zip with a sha256")
+    return zip_pin
+
+
 def write_bundle(root: Path, target: str, hook: bytes, plugin_zip: bytes, server_marketplace: dict) -> dict:
     """Replace the bundled plugin tree and PIN.json with this release, verified. Returns the new PIN.json."""
     if not SHA.fullmatch(target) or _sha(hook) != target:
         raise SystemExit(f"the downloaded stop guard hashes to {_sha(hook)}, not the target {target}")
-    plugins = server_marketplace.get("plugins") if isinstance(server_marketplace, dict) else None
-    first = plugins[0] if isinstance(plugins, list) and plugins and isinstance(plugins[0], dict) else {}
-    zip_pin = first.get("source", {}).get("sha256") if isinstance(first.get("source"), dict) else None
-    if not isinstance(zip_pin, str) or _sha(plugin_zip) != zip_pin:
+    zip_pin = marketplace_zip_sha(server_marketplace)
+    if _sha(plugin_zip) != zip_pin:
         raise SystemExit(f"the plugin zip hashes to {_sha(plugin_zip)}, not the marketplace sha256 {zip_pin}")
     files = plugin_files(plugin_zip)
     if files.get(ZIP_HOOK) != hook:
@@ -164,10 +177,8 @@ def write_bundle(root: Path, target: str, hook: bytes, plugin_zip: bytes, server
     return pin
 
 
-def bundle_bump_ok(changed: list[str], root: Path, old: str, new: str) -> str:
-    """'' when a bump from ``old`` to ``new`` is safe to offer for review, else the reason it is not."""
-    if not SHA.fullmatch(old) or not SHA.fullmatch(new) or old == new:
-        return "old and new must be two different sha256s"
+def bundle_bump_ok(changed: list[str], root: Path, new: str) -> str:
+    """'' when a bump to stop guard ``new`` is safe to offer for review, else the reason it is not."""
     if PIN_REL not in changed:
         return f"{PIN_REL} did not change"
     stray = [path for path in changed if path != PIN_REL and not path.startswith(TREE_REL + "/")]
@@ -204,12 +215,14 @@ def _get(url: str) -> bytes:
     return body
 
 
-def fetch_release(target: str) -> tuple[bytes, bytes, dict]:
+def fetch_marketplace() -> dict:
+    return json.loads(_get(MARKETPLACE_URL))
+
+
+def fetch_release(target: str, server_marketplace: dict) -> tuple[bytes, bytes, dict]:
     """The stop guard for ``target``, the plugin zip and the server's marketplace.json, as write_bundle takes them.
     The zip comes from the fixed ZIP_URL, never from a URL inside marketplace.json."""
-    hook = _get(HOOK_URL.format(sha=target))
-    server_marketplace = json.loads(_get(MARKETPLACE_URL))
-    return hook, _get(ZIP_URL), server_marketplace
+    return _get(HOOK_URL.format(sha=target)), _get(ZIP_URL), server_marketplace
 
 
 def _token() -> str:
@@ -267,14 +280,17 @@ def _gh(token: str, args: list[str]) -> subprocess.CompletedProcess[str]:
 
 def sync() -> int:
     old = read_pin()
+    old_zip = json.loads((ROOT / PIN_REL).read_text(encoding="utf-8"))["plugin"]["zip_sha256"]
     live = str(os.environ.get("PIN_LIVE", "")).strip().lower() in {"1", "true", "yes"}
     fetched = "" if live else live_release(_get(LIVE_URL).decode("utf-8"))
     new = choose_target(os.environ.get("PIN_LIVE", ""), os.environ.get("PIN_TARGET_SHA", ""), fetched)
-    if new == old:
-        print(f"the bundle matches the live hook {new}")
+    server_marketplace = fetch_marketplace()
+    new_zip = marketplace_zip_sha(server_marketplace)
+    if new == old and new_zip == old_zip:
+        print(f"the bundle matches the live hook {new} and plugin zip {new_zip}")
         return 0
-    release = fetch_release(new)
-    branch = f"pin/stop-guard-{new[:12]}"
+    release = fetch_release(new, server_marketplace)
+    branch = f"pin/stop-guard-{new[:12]}-{new_zip[:12]}"
     token = _token()
     existing = _gh(token, ["pr", "list", "--repo", REPO, "--head", branch, "--state", "open", "--json", "number"])
     open_prs = json.loads(existing.stdout or "[]")
@@ -296,7 +312,8 @@ def sync() -> int:
             f"(plugin `{pin['plugin']['version']}`, zip sha256 `{pin['plugin']['zip_sha256']}`).\n\n"
             "This changes code the skill installs, so it is not auto-merged. The workflow checked that the diff "
             "touches only the bundled plugin tree and PIN.json, that every bundled file hashes to PIN.json, and "
-            "that the stop guard is the target release. Review and merge by hand.\n"
+            "that the stop guard is the target release. Review and merge by hand. If an older bump PR is "
+            "still open, close it and merge only the newest, so the pin never moves backward.\n"
         )
         created = _gh(token, [
             "pr", "create", "--repo", REPO, "--base", "main", "--head", branch,
@@ -305,11 +322,11 @@ def sync() -> int:
         number = created.stdout.strip().rstrip("/").split("/")[-1]
     changed: list[str] = []
     for _ in range(5):
-        changed = _gh(token, ["pr", "diff", number, "--repo", REPO, "--name-only"]).stdout.split()
+        changed = _gh(token, ["pr", "diff", number, "--repo", REPO, "--name-only"]).stdout.splitlines()
         if changed:
             break
         time.sleep(2)
-    reason = bundle_bump_ok(changed, ROOT, old, new)
+    reason = bundle_bump_ok(changed, ROOT, new)
     if reason:
         raise SystemExit(f"#{number} is not a clean bundle bump: {reason}. Do not merge it.")
     print(f"opened #{number}: bundle {old} -> {new}; checked, left for review (bundle bumps never auto-merge)")
@@ -372,12 +389,12 @@ def self_test() -> int:
         hook_path = root / TREE_REL / "plugins" / PLUGIN_NAME / ZIP_HOOK
         assert _sha(hook_path.read_bytes()) == new
         changed = [PIN_REL, TREE_REL + "/plugins/" + PLUGIN_NAME + "/" + ZIP_HOOK]
-        assert bundle_bump_ok(changed, root, old, new) == ""
-        assert "outside the bundle" in bundle_bump_ok(changed + ["README.md"], root, old, new)
-        assert "outside the bundle" in bundle_bump_ok(changed + [BUNDLE_REL + "/install.py"], root, old, new)
-        assert "did not change" in bundle_bump_ok(changed[1:], root, old, new)
+        assert bundle_bump_ok(changed, root, new) == ""
+        assert "outside the bundle" in bundle_bump_ok(changed + ["README.md"], root, new)
+        assert "outside the bundle" in bundle_bump_ok(changed + [BUNDLE_REL + "/install.py"], root, new)
+        assert "did not change" in bundle_bump_ok(changed[1:], root, new)
         hook_path.write_bytes(new_hook + b"#")
-        assert "does not match" in bundle_bump_ok(changed, root, old, new)
+        assert "does not match" in bundle_bump_ok(changed, root, new)
         for bad in (
             lambda: write_bundle(root, new, old_hook, plugin_zip, marketplace),
             lambda: write_bundle(root, new, new_hook, plugin_zip + b"x", marketplace),

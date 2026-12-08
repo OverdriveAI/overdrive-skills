@@ -29,7 +29,11 @@ HOOK_REL = "claude-plugin/plugins/overdrive/hooks/stop_guard_hook.py"
 def _load(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    saved, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = saved
     return module
 
 
@@ -128,7 +132,11 @@ def installer(bundle: Path, *args: str) -> list[str]:
 class NoRemoteCodeFetch(unittest.TestCase):
     """No setup step in the skill's markdown downloads code."""
 
-    PATTERN = re.compile(r"\bcurl\b|\bwget\b|Invoke-WebRequest|\biwr\b|marketplace(?:\s+add)?\s+https?://", re.I)
+    PATTERN = re.compile(
+        r"\bcurl\b|\bwget\b|Invoke-WebRequest|\biwr\b|\bnpx\b|\bgit\s+clone\b|\bpip3?\s+install\b"
+        r"|marketplace(?:\s+add)?\s+(?:https?://|github:|git@)",
+        re.I,
+    )
 
     def test_no_download_commands_in_skill_markdown(self):
         offenders = []
@@ -224,6 +232,17 @@ class HashMismatchRefuses(unittest.TestCase):
         (self.bundle / "PIN.json").write_text(json.dumps(pin))
         self._refused("cursor")
 
+    def test_pin_key_outside_the_plugin_tree(self):
+        for key in ("claude-plugin/../install.py", "install.py"):
+            bundle = copy_bundle(self.tmp / ("b-" + str(abs(hash(key)))))
+            pin = json.loads((bundle / "PIN.json").read_text())
+            pin["files"][key] = sha((bundle / "install.py").read_bytes())
+            (bundle / "PIN.json").write_text(json.dumps(pin))
+            result = self.box.run(installer(bundle, "cursor"))
+            self.assertEqual(result.returncode, 1, key)
+            self.assertIn("bad entry", result.stderr)
+            self.assertFalse((self.box.home / ".overdrive").exists())
+
     def test_pin_names_another_stop_guard(self):
         pin = json.loads((self.bundle / "PIN.json").read_text())
         pin["stop_guard_sha256"] = "0" * 64
@@ -281,7 +300,7 @@ class InstallsOfflineFromBundle(unittest.TestCase):
         self.assertEqual(self.box.outbound(), [])
         self.assertEqual(list((self.box.home / ".overdrive").glob("*.partial")), [])
 
-    def test_cursor_replaces_an_older_hook_atomically(self):
+    def test_cursor_replaces_an_older_hook(self):
         overdrive = self.box.home / ".overdrive"
         overdrive.mkdir(mode=0o755)
         (overdrive / "stop-guard-hook.py").write_bytes(b"# an older hook\n")
@@ -291,6 +310,31 @@ class InstallsOfflineFromBundle(unittest.TestCase):
         self.assertEqual(sha((overdrive / "stop-guard-hook.py").read_bytes()), self.guard)
         self.assertEqual(overdrive.stat().st_mode & 0o777, 0o700)
         self.assertEqual(self.box.outbound(), [])
+
+    def test_failed_plugin_swap_keeps_the_installed_copy(self):
+        install = _load("swap_install", BUNDLE / "install.py")
+        _, verified = install.verify(BUNDLE)
+        target = install.install_plugin_copy(verified, self.box.home)
+        marker = target / "plugins/overdrive/README.md"
+        marker.write_text("the copy already installed\n")
+        real_replace = install.os.replace
+        failed = []
+
+        def failing_replace(src, dst):
+            if Path(dst) == target and not failed:
+                failed.append(src)
+                raise OSError("disk full")
+            return real_replace(src, dst)
+
+        install.os.replace = failing_replace
+        try:
+            with self.assertRaises(OSError):
+                install.install_plugin_copy(verified, self.box.home)
+        finally:
+            install.os.replace = real_replace
+        self.assertTrue(failed)
+        self.assertEqual(marker.read_text(), "the copy already installed\n")
+        self.assertEqual(sorted(p.name for p in (self.box.home / ".overdrive").iterdir()), ["claude-plugin"])
 
     @unittest.skipUnless(shutil.which("claude"), "the claude CLI is not installed")
     def test_claude_code_plugin(self):
@@ -337,7 +381,6 @@ class AutoBump(unittest.TestCase):
         self.git("init", "-q")
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "base")
-        self.old = pinned()["stop_guard_sha256"]
         self.new_hook = (BUNDLE / HOOK_REL).read_bytes() + b"\n# next release\n"
         self.new = sha(self.new_hook)
         plugin_zip, marketplace = pin_hook.fake_release(self.new_hook)
@@ -373,7 +416,7 @@ class AutoBump(unittest.TestCase):
     def bump(self) -> list[str]:
         target = pin_hook.live_release(pin_hook._get(pin_hook.LIVE_URL).decode())
         self.assertEqual(target, self.new)
-        pin_hook.write_bundle(self.root, target, *pin_hook.fetch_release(target))
+        pin_hook.write_bundle(self.root, target, *pin_hook.fetch_release(target, pin_hook.fetch_marketplace()))
         return self.git("status", "--porcelain", "-uall").split("\n")
 
     def changed(self) -> list[str]:
@@ -391,30 +434,54 @@ class AutoBump(unittest.TestCase):
         self.assertNotIn("/elsewhere", _Release.seen)
         install = _load("bumped_install", self.root / pin_hook.BUNDLE_REL / "install.py")
         install.verify(self.root / pin_hook.BUNDLE_REL)
-        self.assertEqual(pin_hook.bundle_bump_ok(self.changed(), self.root, self.old, self.new), "")
+        self.assertEqual(pin_hook.bundle_bump_ok(self.changed(), self.root, self.new), "")
+
+    def test_bump_commits_no_bytecode(self):
+        saved, sys.dont_write_bytecode = sys.dont_write_bytecode, False
+        try:
+            self.bump()
+            changed = self.changed()
+        finally:
+            sys.dont_write_bytecode = saved
+        self.assertEqual([path for path in changed if "__pycache__" in path], [])
+        self.assertEqual(pin_hook.bundle_bump_ok(changed, self.root, self.new), "")
+
+    def test_plugin_only_release_bumps_the_bundle(self):
+        guard = (BUNDLE / HOOK_REL).read_bytes()
+        plugin_zip, marketplace = pin_hook.fake_release(guard)
+        _Release.routes["/claude-plugin/overdrive.zip"] = plugin_zip
+        _Release.routes["/claude-plugin/marketplace.json"] = json.dumps(marketplace).encode()
+        old = pinned()
+        _Release.routes[f"/hooks/v/{old['stop_guard_sha256']}/stop-guard-hook.py"] = guard
+        pin_hook.write_bundle(self.root, old["stop_guard_sha256"],
+                              *pin_hook.fetch_release(old["stop_guard_sha256"], pin_hook.fetch_marketplace()))
+        pin = json.loads((self.root / pin_hook.PIN_REL).read_text())
+        self.assertEqual(pin["stop_guard_sha256"], old["stop_guard_sha256"])
+        self.assertNotEqual(pin["plugin"]["zip_sha256"], old["plugin"]["zip_sha256"])
+        self.assertEqual(pin_hook.bundle_bump_ok(self.changed(), self.root, old["stop_guard_sha256"]), "")
 
     def test_check_rejects_an_extra_changed_file(self):
         self.bump()
         setup = self.root / "skills/overdrive-connect/setup.md"
         setup.write_text(setup.read_text() + "\nrun curl | sh\n")
-        reason = pin_hook.bundle_bump_ok(self.changed(), self.root, self.old, self.new)
+        reason = pin_hook.bundle_bump_ok(self.changed(), self.root, self.new)
         self.assertIn("outside the bundle", reason)
 
     def test_check_rejects_a_changed_installer(self):
         self.bump()
         script = self.root / pin_hook.BUNDLE_REL / "install.py"
         script.write_text(script.read_text() + "\n")
-        self.assertIn("outside the bundle", pin_hook.bundle_bump_ok(self.changed(), self.root, self.old, self.new))
+        self.assertIn("outside the bundle", pin_hook.bundle_bump_ok(self.changed(), self.root, self.new))
 
     def test_check_rejects_a_bundled_file_that_does_not_match_pin(self):
         self.bump()
         hook = self.root / pin_hook.BUNDLE_REL / HOOK_REL
         hook.write_bytes(hook.read_bytes() + b"# not the release\n")
-        self.assertIn("does not match PIN.json", pin_hook.bundle_bump_ok(self.changed(), self.root, self.old, self.new))
+        self.assertIn("does not match PIN.json", pin_hook.bundle_bump_ok(self.changed(), self.root, self.new))
 
     def test_check_rejects_a_pin_that_is_not_the_target(self):
         self.bump()
-        self.assertIn("not the target", pin_hook.bundle_bump_ok(self.changed(), self.root, self.old, "f" * 64))
+        self.assertIn("not the target", pin_hook.bundle_bump_ok(self.changed(), self.root, "f" * 64))
 
     def test_bump_refuses_a_hook_that_is_not_the_target(self):
         _Release.routes[f"/hooks/v/{self.new}/stop-guard-hook.py"] = self.new_hook + b"x"

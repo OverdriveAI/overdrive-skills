@@ -119,26 +119,34 @@ def install_hook(guard: bytes, home: Path) -> Path:
 
 
 def install_plugin_copy(verified: dict[str, bytes], home: Path) -> Path:
-    """Write the verified claude-plugin/ tree to ~/.overdrive/claude-plugin, swapped in whole."""
+    """Write the verified claude-plugin/ tree to ~/.overdrive/claude-plugin, swapped in whole. If the swap fails,
+    the copy that was there stays in place."""
     parent = _overdrive_dir(home)
     target = parent / TREE
     staging = Path(tempfile.mkdtemp(dir=parent, prefix=".claude-plugin."))
+    old = None
     try:
         for rel, data in verified.items():
             path = staging / rel[len(TREE) + 1:]
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
             os.chmod(path, 0o755 if rel.endswith(".py") else 0o644)
-        old = None
         if target.exists():
             old = Path(tempfile.mkdtemp(dir=parent, prefix=".claude-plugin.old."))
             os.replace(target, old / TREE)
         os.replace(staging, target)
-        if old is not None:
-            shutil.rmtree(old)
     except BaseException:
-        shutil.rmtree(staging, ignore_errors=True)
+        if old is not None and (old / TREE).exists() and not target.exists():
+            os.replace(old / TREE, target)
+        for leftover in (staging, old):
+            if leftover is not None:
+                shutil.rmtree(leftover, ignore_errors=True)
         raise
+    if old is not None:
+        try:
+            shutil.rmtree(old)
+        except OSError as error:
+            print(f"Installed, but could not remove the previous copy at {old} ({error}).", file=sys.stderr)
     return target
 
 
